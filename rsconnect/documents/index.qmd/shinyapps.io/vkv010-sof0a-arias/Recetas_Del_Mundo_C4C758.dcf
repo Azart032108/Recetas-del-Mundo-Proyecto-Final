@@ -1,0 +1,14 @@
+name: Recetas_Del_Mundo_C4C758
+title: Recetas_Del_Mundo_C4C758
+username: vkv010-sof0a-arias
+account: vkv010-sof0a-arias
+server: shinyapps.io
+hostUrl: https://api.shinyapps.io/v1
+appId: 17583789
+bundleId: 12225001
+url: https://vkv010-sof0a-arias.shinyapps.io/Recetas_Del_Mundo_C4C758/
+version: 1
+quarto_version: 1.8.25
+quarto_engines: knitr
+asMultiple: FALSE
+asStatic: FALSE

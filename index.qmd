@@ -1,0 +1,488 @@
+---
+title: "Proyecto Final - Recetas del Mundo"
+author: "SAR"
+
+format:
+  dashboard:
+    orientation: rows
+    theme: Cerulean
+    nav-buttons:
+      - icon: github
+        href: https://github.com/gf0604-procesamientodatosgeograficos/2026-i-aplicacion-riqueza-felidos/blob/main/index.qmd
+
+server: shiny
+runtime: shiny
+lang: es
+---
+
+```{r}
+#| label: carga-paquetes
+#| context: setup
+#| message: false
+#| warning: false
+
+library(tidyverse)
+library(plotly)
+library(DT)
+library(leaflet)
+library(leaflet.extras)
+library(sf)
+library(shiny)
+library(bslib)
+library(bsicons)
+library(rnaturalearth)
+library(rnaturalearthdata)
+library(readr)
+library(ggplot2)
+```
+
+```{r}
+#| label: carga-datos
+#| context: data
+#| message: false
+#| warning: false
+
+recetas <- read_csv("Multi_Cuisine_Recipe_Dataset.csv")
+
+# Relación entre área y país
+
+cocinas_paises <- data.frame(
+
+  area = c(
+    "American",
+    "British",
+    "Canadian",
+    "Chinese",
+    "French",
+    "Indian",
+    "Italian",
+    "Jamaican",
+    "Polish",
+    "Spanish",
+    "Thai",
+    "Turkish",
+    "Vietnamese"
+  ),
+
+  country = c(
+    "United States of America",
+    "United Kingdom",
+    "Canada",
+    "China",
+    "France",
+    "India",
+    "Italy",
+    "Jamaica",
+    "Poland",
+    "Spain",
+    "Thailand",
+    "Turkey",
+    "Vietnam"
+  )
+
+)
+
+# Mapa del mundo
+
+world <- ne_countries(
+  scale = "medium",
+  returnclass = "sf"
+)
+```
+
+# {.sidebar}
+
+```{r}
+selectInput(
+  inputId = "categoria",
+  label = "Categoría",
+  choices = c("Todas", sort(unique(recetas$category))),
+  selected = "Todas"
+)
+
+selectInput(
+  inputId = "area",
+  label = "Cocina",
+  choices = c("Todas", sort(unique(recetas$area))),
+  selected = "Todas"
+)
+```
+
+### Column {width="33%"}
+
+```{r}
+#| content: valuebox
+
+uiOutput("vb_num_recetas")
+```
+
+### Column {width="33%"}
+
+```{r}
+#| content: valuebox
+
+uiOutput("vb_num_categorias")
+```
+
+### Column {width="34%"}
+
+```{r}
+#| content: valuebox
+
+uiOutput("vb_num_areas")
+```
+
+# Graficos
+
+### Column {width="50%"}
+
+```{r}
+plotlyOutput(
+  "grafico1",
+  height = "600px"
+)
+```
+
+### Column {width="40%"}
+
+```{r}
+plotlyOutput(
+  "grafico2",
+  height = "600px"
+)
+```
+
+# Mapa y Columna
+
+### Column {width="50%"}
+
+```{r}
+leafletOutput(
+  "mapa",
+  height = "650px"
+)
+```
+
+### Column {width="50%"}
+
+```{r}
+DTOutput(
+  "tabla",
+  height = "700px"
+)
+```
+
+```{r}
+#| label: servidor-parte1
+#| context: server
+
+#==============================
+# Datos filtrados
+#==============================
+
+recetas_filtradas <- reactive({
+
+  datos <- recetas
+
+  if (input$categoria != "Todas") {
+    datos <- datos |>
+      filter(category == input$categoria)
+  }
+
+  if (input$area != "Todas") {
+    datos <- datos |>
+      filter(area == input$area)
+  }
+
+  datos
+
+})
+
+
+
+# VALUE BOX 1
+#==============================
+
+output$vb_num_recetas <- renderUI({
+
+  value_box(
+    title = "Número de recetas",
+    value = nrow(recetas_filtradas()),
+    showcase = bs_icon("journal-richtext"),
+    theme = "primary"
+  )
+
+})
+
+
+
+# VALUE BOX 2
+
+
+output$vb_num_categorias <- renderUI({
+
+  value_box(
+    title = "Categorías",
+    value = n_distinct(recetas_filtradas()$category),
+    showcase = bs_icon("tags"),
+    theme = "success"
+  )
+
+})
+
+
+
+# VALUE BOX 3
+
+
+output$vb_num_areas <- renderUI({
+
+  value_box(
+    title = "Países",
+    value = n_distinct(recetas_filtradas()$area),
+    showcase = bs_icon("globe"),
+    theme = "info"
+  )
+
+})
+```
+
+## Row
+
+### column
+
+```{r}
+#| label: servidor-parte2
+#| context: server
+
+# GRÁFICO 1
+
+output$grafico1 <- renderPlotly({
+
+  recetas_area <- recetas_filtradas() |>
+    count(area, sort = TRUE)
+
+  grafico1 <- ggplot(
+    recetas_area,
+    aes(
+      x = reorder(area, n),
+      y = n
+    )
+  ) +
+
+    geom_col(
+      fill = "#E15759"
+    ) +
+
+    coord_flip() +
+
+    labs(
+      title = "Cantidad de recetas por cocina",
+      x = "Cocina",
+      y = "Número de recetas"
+    ) +
+
+    theme_minimal()
+
+  ggplotly(grafico1)
+
+})
+
+# GRÁFICO 2
+
+output$grafico2 <- renderPlotly({
+
+  recetas_categoria <- recetas_filtradas() |>
+    count(category, sort = TRUE)
+
+  grafico2 <- ggplot(
+
+    recetas_categoria,
+
+    aes(
+
+      x = reorder(category, n),
+
+      y = n
+
+    )
+
+  ) +
+
+    geom_col(
+
+      fill = "#ff7f0e"
+
+    ) +
+
+    coord_flip() +
+
+    labs(
+
+      title = "Cantidad de recetas por categoría",
+
+      x = "Categoría",
+
+      y = "Número de recetas"
+
+    ) +
+
+    theme_minimal()
+
+  ggplotly(grafico2)
+
+})
+```
+
+
+
+```{r}
+#| label: servidor-parte3
+#| context: server
+
+#=========================================
+# TABLA INTERACTIVA
+#=========================================
+
+output$tabla <- renderDT({
+
+  datatable(
+    recetas_filtradas(),
+    options = list(
+      pageLength = 10,
+      scrollX = TRUE,
+      scrollY = "550px",
+      autoWidth = TRUE
+    ),
+    rownames = FALSE
+  )
+
+})
+
+```
+
+```{r}
+#| label: servidor-parte4
+#| context: server
+output$mapa <- renderLeaflet({
+
+  # Datos filtrados
+
+  datos <- recetas_filtradas()
+
+  # Cantidad de recetas por país
+
+  recetas_area <- datos |>
+
+    count(
+      area,
+      name = "n"
+    )
+
+  # Relación área -> país
+
+  recetas_mapa <- recetas_area |>
+
+    left_join(
+      cocinas_paises,
+      by = "area"
+    )
+
+  # Unión con el mapa mundial
+
+  world_recetas <- world |>
+
+    left_join(
+      recetas_mapa,
+      by = c("name" = "country")
+    )
+
+  # Países sin recetas
+
+  world_recetas$n[is.na(world_recetas$n)] <- 0
+
+  # Paleta
+
+  pal <- colorNumeric(
+
+    palette = "YlOrRd",
+
+    domain = world_recetas$n
+
+  )
+
+  # Leaflet
+
+  leaflet(world_recetas) |>
+
+    addProviderTiles(
+
+      providers$CartoDB.Positron,
+
+      group = "Mapa Base"
+
+    ) |>
+
+    addPolygons(
+
+      group = "Recetas",
+
+      fillColor = ~pal(n),
+
+      fillOpacity = 0.8,
+
+      color = "black",
+
+      weight = 1,
+
+      smoothFactor = 0.5,
+
+      popup = ~paste0(
+
+        "<b>País:</b> ", name,
+
+        "<br><b>Recetas:</b> ", n
+
+      )
+
+    ) |>
+
+    addLegend(
+
+      pal = pal,
+
+      values = ~n,
+
+      title = "Cantidad de recetas",
+
+      position = "bottomright"
+
+    ) |>
+
+    addLayersControl(
+
+      baseGroups = c(
+
+        "Mapa Base"
+
+      ),
+
+      overlayGroups = c(
+
+        "Recetas"
+
+      ),
+
+      options = layersControlOptions(
+
+        collapsed = FALSE
+
+      )
+
+    )
+
+})
+
+```
+
+
